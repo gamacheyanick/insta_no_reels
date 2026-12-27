@@ -46,6 +46,15 @@ final class UITests: XCTestCase {
         XCTFail("still there: \(what)", line: line)
     }
 
+    /// Waits until it stops moving. A tap goes to where it was when asked.
+    private func settle(_ element: XCUIElement) {
+        var last = CGRect.null
+        for _ in 0..<20 where element.frame != last {
+            last = element.frame
+            usleep(400_000)
+        }
+    }
+
     private func logInIfNeeded() {
         let button = app.webViews.buttons["Log in"].firstMatch
         let home = tab("home")
@@ -154,6 +163,7 @@ final class UITests: XCTestCase {
         for _ in 0..<4 {
             text("nice one").tap()
             expectGone(app.keyboards.firstMatch, "keyboard after tapping the chat")
+            settle(app.webViews.textFields.firstMatch) // it slides down with the keyboard
             app.webViews.textFields.firstMatch.tap()
             expect(app.keyboards.firstMatch, "keyboard again")
         }
