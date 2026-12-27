@@ -60,7 +60,7 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
-            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed" | sed -lE "s/^(.{300}).*/\1/"
+            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed"
           exit ${PIPESTATUS[0]}
       - name: Crash reports
         if: failure()
