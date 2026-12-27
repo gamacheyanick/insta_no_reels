@@ -1,64 +1,72 @@
 import Foundation
+import Security
 import WebKit
 
-/// Snapshot of an account's instagram.com cookies, captured while the app
-/// is open. Background inbox checks use it to call Instagram's API through
-/// URLSession directly — WebKit's processes are suspended in the
-/// background, so the web view's own cookie store can't be relied on then.
+/// An account's Instagram cookies, copied while the app is open. Background
+/// message checks use them directly: web views don't run in the background.
 struct SessionCookies: Codable {
-    /// Cookie name → value.
     var values: [String: String]
     var capturedAt: Date
 
-    var cookieHeader: String {
-        values.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")
-    }
-
+    var cookieHeader: String { values.map { "\($0.key)=\($0.value)" }.joined(separator: "; ") }
     var csrfToken: String? { values["csrftoken"] }
     var userID: String? { values["ds_user_id"] }
     var isLoggedIn: Bool { values["sessionid"] != nil && userID != nil }
 }
 
+/// Kept in the Keychain: these are as good as the password. (They used to be
+/// in UserDefaults, a plain file that also ends up in backups.)
 enum SessionCookieStore {
-    private static let key = "sessionCookies"
+    private static let service = "instagram-session"
 
-    /// Must be called on the main thread (WKHTTPCookieStore requirement).
-    static func capture(from store: WKHTTPCookieStore, accountID: String) {
-        store.getAllCookies { cookies in
-            let relevant = cookies.filter { $0.domain.hasSuffix("instagram.com") }
-            guard !relevant.isEmpty else { return }
-            var values: [String: String] = [:]
-            for cookie in relevant {
-                values[cookie.name] = cookie.value
-            }
-            save(SessionCookies(values: values, capturedAt: Date()), accountID: accountID)
+    @MainActor
+    static func capture(from store: WKHTTPCookieStore, accountID: String) async {
+        let cookies = await store.allCookies().filter { cookie in
+            let domain = cookie.domain.hasPrefix(".") ? String(cookie.domain.dropFirst()) : cookie.domain
+            return domain == "instagram.com" || domain.hasSuffix(".instagram.com") || domain == AppConfig.baseURL.host
         }
+        guard !cookies.isEmpty else { return }
+        var values: [String: String] = [:]
+        for cookie in cookies { values[cookie.name] = cookie.value }
+        save(SessionCookies(values: values, capturedAt: Date()), accountID: accountID)
     }
 
     static func load(accountID: String) -> SessionCookies? {
-        loadAll()[accountID]
+        var query = item(accountID)
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(SessionCookies.self, from: data)
     }
 
     static func remove(accountID: String) {
-        var all = loadAll()
-        all[accountID] = nil
-        persist(all)
+        SecItemDelete(item(accountID) as CFDictionary)
+    }
+
+    /// Clears what the first version left in UserDefaults. The next page
+    /// load captures the session again.
+    static func removeOldCopy() {
+        UserDefaults.standard.removeObject(forKey: "sessionCookies")
     }
 
     private static func save(_ cookies: SessionCookies, accountID: String) {
-        var all = loadAll()
-        all[accountID] = cookies
-        persist(all)
+        guard let data = try? JSONEncoder().encode(cookies) else { return }
+        // Readable while locked (after the first unlock), or background
+        // checks would only work with the phone open.
+        let fields: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        if SecItemUpdate(item(accountID) as CFDictionary, fields as CFDictionary) == errSecItemNotFound {
+            SecItemAdd(item(accountID).merging(fields) { $1 } as CFDictionary, nil)
+        }
     }
 
-    private static func loadAll() -> [String: SessionCookies] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let all = try? JSONDecoder().decode([String: SessionCookies].self, from: data)
-        else { return [:] }
-        return all
-    }
-
-    private static func persist(_ all: [String: SessionCookies]) {
-        UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: key)
+    private static func item(_ accountID: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: accountID,
+        ]
     }
 }

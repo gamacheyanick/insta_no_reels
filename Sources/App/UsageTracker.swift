@@ -1,98 +1,114 @@
 import Foundation
 
-/// Session usage shown in the top bar: how long the app has been in the
-/// foreground, and how many feed posts have scrolled past.
-final class UsageTracker: ObservableObject {
-    @Published private(set) var elapsed: TimeInterval = 0
-    @Published private(set) var postsViewed = 0
+/// Time in the app and posts scrolled past: for this sitting (the counter in
+/// the header) and for the day (the optional limit).
+@MainActor
+final class UsageTracker {
+    /// Text for the header's counter, and whether it should be red.
+    var onChange: ((String, Bool) -> Void)?
+    var onLimitReached: (() -> Void)?
 
-    /// Being in the background longer than this starts a fresh session.
-    private let sessionResetAfter: TimeInterval = 30 * 60
+    static let postsWarning = 15
 
-    private var accumulated: TimeInterval = 0
+    private let defaults: UserDefaults
+    private let now: () -> Date
+    private var sessionSeconds: TimeInterval = 0
+    private(set) var posts = 0
     private var activeSince: Date?
-    private var backgroundedAt: Date?
+    private var leftAt: Date?
     private var timer: Timer?
 
-    func recordPostViewed() {
-        postsViewed += 1
+    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+        self.defaults = defaults
+        self.now = now
     }
 
     func setActive(_ active: Bool) {
         if active {
-            if let backgroundedAt, Date().timeIntervalSince(backgroundedAt) > sessionResetAfter {
-                accumulated = 0
-                postsViewed = 0
+            guard activeSince == nil else { return }
+            // Half an hour away starts a new sitting.
+            if let leftAt, now().timeIntervalSince(leftAt) > 30 * 60 {
+                sessionSeconds = 0
+                posts = 0
             }
-            backgroundedAt = nil
-            activeSince = Date()
-            startTimer()
+            activeSince = now()
+            timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.tick() }
+            }
         } else {
-            if let activeSince {
-                accumulated += Date().timeIntervalSince(activeSince)
-            }
+            bank()
             activeSince = nil
-            backgroundedAt = Date()
-            stopTimer()
+            leftAt = now()
+            timer?.invalidate()
+            timer = nil
         }
-        refresh()
+        publish()
     }
 
-    var elapsedText: String {
-        let total = Int(elapsed)
-        let hours = total / 3600
-        let minutes = (total % 3600) / 60
-        let seconds = total % 60
-        if hours > 0 {
-            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-        }
-        return String(format: "%d:%02d", minutes, seconds)
+    func recordPost() {
+        posts += 1
+        publish()
     }
 
-    /// Past this many posts the counter turns red, and it gains one
-    /// exclamation mark for every further `postsWarningStep` posts.
-    static let postsWarningThreshold = 15
-    static let postsWarningStep = 15
-
-    var isOverPostsThreshold: Bool {
-        postsViewed > Self.postsWarningThreshold
+    func tick() {
+        bank()
+        publish()
     }
 
-    /// How many full blocks of `postsWarningStep` posts have scrolled by —
-    /// the counter's text grows a little with each one.
-    var postsGrowthLevel: Int {
-        postsViewed / Self.postsWarningStep
+    // MARK: - Today
+
+    private var dayKey: String {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: now())
+        return "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
     }
 
-    /// Base 15pt, +3pt per block, capped so the bar never runs away.
-    var postsFontSize: CGFloat {
-        min(15 + CGFloat(postsGrowthLevel) * 3, 36)
-    }
-
-    var postsText: String {
-        let base = postsViewed == 1 ? "1 post" : "\(postsViewed) posts"
-        let over = postsViewed - Self.postsWarningThreshold
-        let exclamations = over > 0 ? over / Self.postsWarningStep : 0
-        return base + String(repeating: "!", count: exclamations)
-    }
-
-    private func refresh() {
-        var value = accumulated
-        if let activeSince {
-            value += Date().timeIntervalSince(activeSince)
-        }
-        elapsed = value
-    }
-
-    private func startTimer() {
-        guard timer == nil else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refresh()
+    private(set) var todaySeconds: TimeInterval {
+        get { defaults.string(forKey: "usageDay") == dayKey ? defaults.double(forKey: "usageSeconds") : 0 }
+        set {
+            defaults.set(dayKey, forKey: "usageDay")
+            defaults.set(newValue, forKey: "usageSeconds")
         }
     }
 
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
+    private var extraMinutes: Int {
+        get { defaults.string(forKey: "extraDay") == dayKey ? defaults.integer(forKey: "extraMinutes") : 0 }
+        set {
+            defaults.set(dayKey, forKey: "extraDay")
+            defaults.set(newValue, forKey: "extraMinutes")
+        }
+    }
+
+    var isOverLimit: Bool {
+        Settings.dailyLimit > 0 && todaySeconds >= Double((Settings.dailyLimit + extraMinutes) * 60)
+    }
+
+    /// "5 more minutes", counted from now rather than from the limit.
+    func allowMore(minutes: Int) {
+        bank()
+        extraMinutes = max(0, Int((todaySeconds / 60).rounded(.up)) - Settings.dailyLimit) + minutes
+    }
+
+    // MARK: -
+
+    /// Moves the time since the last call into both totals.
+    private func bank() {
+        guard let since = activeSince else { return }
+        // Never negative, and never a jump from the clock being changed.
+        let elapsed = min(max(0, now().timeIntervalSince(since)), 60)
+        sessionSeconds += elapsed
+        todaySeconds += elapsed
+        activeSince = now()
+    }
+
+    var text: String {
+        let minutes = Int(sessionSeconds / 60)
+        let time = minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+        let extra = max(0, posts - Self.postsWarning) / Self.postsWarning
+        return "\(time) · \(posts)" + String(repeating: "!", count: min(extra, 5))
+    }
+
+    func publish() {
+        onChange?(text, posts > Self.postsWarning)
+        if activeSince != nil, isOverLimit { onLimitReached?() }
     }
 }

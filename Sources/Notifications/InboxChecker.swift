@@ -13,6 +13,9 @@ final class InboxChecker {
     /// foreground checks don't announce what's already on screen.
     var isViewingMessages: () -> Bool = { false }
 
+    /// Unread count, for the Messages tab.
+    var onUnread: (Int) -> Void = { _ in }
+
     private let defaults = UserDefaults.standard
     private let baselineKey = "inboxBaseline"
     private var isChecking = false
@@ -70,6 +73,7 @@ final class InboxChecker {
         }
         saveBaseline(baseline, accountID: accountID)
 
+        onUnread(inbox.unseenCount)
         try? await UNUserNotificationCenter.current().setBadgeCount(inbox.unseenCount)
 
         guard !fresh.isEmpty, !isViewingMessages() else { return }
@@ -84,7 +88,7 @@ final class InboxChecker {
         content.body = message.preview
         content.sound = .default
         content.threadIdentifier = message.thread.id
-        content.userInfo = ["threadID": message.thread.id]
+        content.userInfo = ["threadID": message.thread.linkID]
 
         let request = UNNotificationRequest(
             identifier: "dm-\(message.thread.id)-\(message.item.id)",
@@ -97,7 +101,7 @@ final class InboxChecker {
     // MARK: - Network
 
     private func fetchInbox(cookies: SessionCookies) async -> InboxSnapshot? {
-        var components = URLComponents(string: "https://www.instagram.com/api/v1/direct_v2/inbox/")!
+        var components = URLComponents(url: AppConfig.url("/api/v1/direct_v2/inbox/"), resolvingAgainstBaseURL: true)!
         components.queryItems = [
             URLQueryItem(name: "persistentBadging", value: "true"),
             URLQueryItem(name: "folder", value: ""),
@@ -112,8 +116,8 @@ final class InboxChecker {
         request.setValue("936619743392459", forHTTPHeaderField: "X-IG-App-ID")
         request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("https://www.instagram.com/direct/inbox/", forHTTPHeaderField: "Referer")
-        request.setValue(AppConfig.userAgentMode.userAgentString, forHTTPHeaderField: "User-Agent")
+        request.setValue(AppConfig.url("/direct/inbox/").absoluteString, forHTTPHeaderField: "Referer")
+        request.setValue(AppConfig.userAgent, forHTTPHeaderField: "User-Agent")
         if let csrf = cookies.csrfToken {
             request.setValue(csrf, forHTTPHeaderField: "X-CSRFToken")
         }
@@ -174,6 +178,8 @@ struct InboxThread {
     }
 
     let id: String
+    /// The id used in /direct/t/<id>/, which on newer inboxes isn't `id`.
+    let linkID: String
     let title: String
     let users: [User]
     let lastItem: InboxItem?
@@ -185,6 +191,7 @@ struct InboxThread {
     init?(json: [String: Any]) {
         guard let id = JSONValue.string(json["thread_id"]) else { return nil }
         self.id = id
+        linkID = JSONValue.string(json["thread_v2_id"]) ?? id
         title = json["thread_title"] as? String ?? ""
         users = (json["users"] as? [[String: Any]] ?? []).compactMap { user in
             guard let username = user["username"] as? String,
