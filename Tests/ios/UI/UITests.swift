@@ -23,6 +23,11 @@ final class UITests: XCTestCase {
     private func tab(_ name: String) -> XCUIElement { app.buttons["tab-" + name] }
     private func text(_ label: String) -> XCUIElement { app.webViews.staticTexts[label].firstMatch }
 
+    /// A row or label by how it starts: links read as one element with everything in them.
+    private func item(_ start: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+    }
+
     private func shot(_ name: String) {
         guard let folder = ProcessInfo.processInfo.environment["SHOTS"] else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
@@ -100,6 +105,7 @@ final class UITests: XCTestCase {
         shot("08-swiped")
         // Reply field above the keyboard.
         app.webViews.textFields.firstMatch.tap()
+        expect(app.keyboards.firstMatch, "keyboard")
         sleep(2)
         shot("09-reply")
         XCTAssertTrue(app.keyboards.firstMatch.exists)
@@ -124,11 +130,12 @@ final class UITests: XCTestCase {
         expect(text("Your note"), "inbox")
         sleep(1)
         shot("11-inbox")
-        text("theo_runs").tap()
+        item("theo_runs").tap()
         expect(app.webViews.textFields.firstMatch, "message field")
         XCTAssertFalse(tab("home").isHittable, "tab bar in a chat")
         shot("12-chat")
         app.webViews.textFields.firstMatch.tap()
+        expect(app.keyboards.firstMatch, "keyboard")
         sleep(2)
         shot("13-chat-keyboard")
         XCTAssertLessThanOrEqual(app.webViews.textFields.firstMatch.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
@@ -150,17 +157,17 @@ final class UITests: XCTestCase {
         shot("15-search")
         field.tap()
         field.typeText("ma")
-        expect(text("marc_andre88"), "results")
-        XCTAssertFalse(text("#mareels").exists)
+        expect(item("marc_andre88"), "results")
+        XCTAssertFalse(item("#mareels").exists)
         shot("16-results")
-        text("marc_andre88").tap()
-        expect(text("128 posts"), "profile from search")
+        item("marc_andre88").tap()
+        expect(item("128 posts"), "profile from search")
         shot("17-profile")
         tab("profile").tap()
-        expect(text("128 posts"), "own profile")
+        expect(item("128 posts"), "own profile")
         shot("18-own-profile")
         tab("create").tap()
-        expect(text("Create new post"), "create")
+        expect(item("Create new post"), "create")
         shot("19-create")
         tab("home").tap()
         app.terminate()
@@ -175,7 +182,7 @@ final class UITests: XCTestCase {
 
     func test5NoConnection() {
         app.terminate()
-        app.launchEnvironment["INR_BASE_URL"] = "http://localhost:9"
+        app.launchEnvironment["INR_BASE_URL"] = "http://localhost:8799"
         app.launch()
         expect(app.buttons["retry"], "no connection screen", 20)
         sleep(1)

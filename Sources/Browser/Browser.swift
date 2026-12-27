@@ -34,6 +34,11 @@ final class Browser: NSObject, PageDelegate {
     var presenter: UIViewController { host?.presentedViewController ?? host ?? UIViewController() }
     var hostView: UIView? { host?.view }
 
+    func putBehind(_ view: UIView) {
+        guard let host else { return }
+        host.view.insertSubview(view, belowSubview: host.backdrop)
+    }
+
     func start() { show(.home) }
 
     func close() {

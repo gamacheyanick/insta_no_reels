@@ -20,6 +20,7 @@ function stories() {
     items: Array.from({ length: 1 + (i % 3) }, (_, n) => ({ id: `${name}${n}`, img: `/img/s-${name}-${n}.svg` })),
   }));
 }
+ME.profile_pic_url = '/img/me.png';
 const TRAY = stories();
 
 // kind: post | reel | ad | suggested
@@ -73,6 +74,7 @@ const server = http.createServer((req, res) => {
     if (p === '/__stats') return json(res, stats);
     if (p === '/__reset') { for (const k in stats) delete stats[k]; return json(res, {}); }
     if (p === '/site.js' || p === '/site.css') return send(res, 200, p.endsWith('js') ? 'text/javascript' : 'text/css', fs.readFileSync(path.join(__dirname, p.slice(1))));
+    if (p === ME.profile_pic_url) return send(res, 200, 'image/png', fs.readFileSync(path.join(__dirname, 'me.png')));
     if (p.startsWith('/img/')) return send(res, 200, 'image/svg+xml', image(p.slice(5, -4)), { 'cache-control': 'max-age=3600' });
     if (p === '/__login') {
       const next = url.searchParams.get('next') || '/';
@@ -82,7 +84,7 @@ const server = http.createServer((req, res) => {
     if (p.startsWith('/api/') || p.startsWith('/graphql')) {
       if (!authed) return json(res, { message: 'login_required' }, 401);
       if (p === '/api/v1/feed/reels_tray/') { hit('tray'); return json(res, { tray: TRAY.map(({ items, ...t }) => t) }); }
-      if (p.startsWith('/api/v1/users/')) return json(res, { user: { ...ME, profile_pic_url: pic('test') } });
+      if (p.startsWith('/api/v1/users/')) return json(res, { user: ME });
       if (p === '/api/v1/web/search/topsearch/') {
         const q = (url.searchParams.get('query') || '').toLowerCase();
         return json(res, { users: PEOPLE.filter((n) => n.includes(q)).map((n) => ({ user: user(n) })), hashtags: [{ hashtag: { name: q + 'reels' } }], places: [{ place: { title: q + ' city' } }] });
@@ -116,7 +118,7 @@ const server = http.createServer((req, res) => {
     if (!authed && !p.startsWith('/accounts/login')) return send(res, 302, 'text/plain', '', { location: '/accounts/login/?next=' + encodeURIComponent(req.url) });
     const variant = url.searchParams.get('variant') === 'following' ? 'following' : 'ranked';
     send(res, 200, 'text/html', page({
-      me: { ...ME, pic: pic('test') }, people: PEOPLE, tray: TRAY,
+      me: { ...ME, pic: ME.profile_pic_url }, people: PEOPLE, tray: TRAY,
       feed: p === '/' ? Array.from({ length: 6 }, (_, i) => entry(i, variant)) : [],
       rankedFeed: Array.from({ length: 6 }, (_, i) => entry(i, 'ranked')), variant,
     }));

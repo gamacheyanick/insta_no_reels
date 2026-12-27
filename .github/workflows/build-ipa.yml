@@ -56,7 +56,8 @@ jobs:
           node Tests/mock/server.js 8787 & 
           TEST_RUNNER_SHOTS=/tmp/shots xcodebuild test-without-building -project InstaNoReels.xcodeproj -scheme InstaNoReels \
             -destination "id=$UDID" \
-            -derivedDataPath build -parallel-testing-enabled NO 2>&1 | grep -E "Test Case|error:|INR |failed|passed" | cut -c1-300
+            -derivedDataPath build -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 2>&1 | grep -E "Test Case|error:|INR |failed|passed" | cut -c1-300
           exit ${PIPESTATUS[0]}
       - name: Screenshots
         if: always()

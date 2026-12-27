@@ -60,7 +60,7 @@ final class StoryPlayer: NSObject {
         if !isOpen {
             // In the window but underneath: WebKit only loads what it
             // believes is on screen.
-            hostView.insertSubview(container, at: 0)
+            browser.putBehind(container)
             container.frame = hostView.bounds
             container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         }
@@ -226,7 +226,7 @@ final class StoryPlayer: NSObject {
             self.container.alpha = 1
             self.container.layer.cornerRadius = 0
             // Back underneath rather than out, while it tidies up.
-            if let hostView = self.browser.hostView { hostView.insertSubview(self.container, at: 0) }
+            self.browser.putBehind(self.container)
         }
         guard animated else { finish(); return }
         container.clipsToBounds = true

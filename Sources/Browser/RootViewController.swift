@@ -11,6 +11,8 @@ final class RootViewController: UIViewController {
     private let usage = UsageTracker()
     private let bar = TabBar()
     private let content = UIView()
+    /// Hides what has to be on screen for WebKit but not be seen.
+    let backdrop = UIView()
     private let splash = SplashView()
     private var browser: Browser?
     private var barShown: NSLayoutConstraint?
@@ -30,6 +32,8 @@ final class RootViewController: UIViewController {
         view.backgroundColor = .systemBackground
         SessionCookieStore.removeOldCopy()
 
+        backdrop.backgroundColor = .systemBackground
+        view.fill(with: backdrop)
         for child in [content, bar] {
             child.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(child)

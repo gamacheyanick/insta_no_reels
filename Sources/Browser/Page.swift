@@ -41,6 +41,8 @@ final class Page: NSObject {
 
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let errorView = ErrorView()
+    private var hasAppeared = false
+    private var offsetWatch: NSKeyValueObservation?
     private let refresh = UIRefreshControl()
     private var isVisible = true
     private var needsReload = false
@@ -81,6 +83,11 @@ final class Page: NSObject {
             child.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(child)
         }
+        // These pages end at the keyboard already. WebKit also scrolls them up
+        // for it, which would leave them half off the screen.
+        offsetWatch = webView.scrollView.observe(\.contentOffset) { [weak self] scroll, _ in
+            MainActor.assumeIsolated { self?.undoKeyboardScroll(scroll) }
+        }
         spinner.color = role == .story ? .white : nil
         errorView.isHidden = true
         errorView.onRetry = { [weak self] in self?.retry() }
@@ -96,6 +103,12 @@ final class Page: NSObject {
             errorView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             errorView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
+    }
+
+    private func undoKeyboardScroll(_ scroll: UIScrollView) {
+        guard role == .story || route == "thread", !scroll.isTracking, !scroll.isDecelerating else { return }
+        let end = role == .story ? 0 : max(0, scroll.contentSize.height - scroll.bounds.height)
+        if scroll.contentOffset.y > end + 0.5 { scroll.contentOffset.y = end }
     }
 
     /// Ends the web view's process instead of waiting for WebKit to notice.
@@ -117,6 +130,7 @@ final class Page: NSObject {
 
     private func load(_ url: URL) {
         isReady = false
+        hasAppeared = false
         errorView.isHidden = true
         spinner.startAnimating()
         webView.load(URLRequest(url: url))
@@ -125,8 +139,14 @@ final class Page: NSObject {
         loadedAt = started
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
-            guard let self, self.loadedAt == started else { return }
-            self.spinner.stopAnimating()
+            guard let self, loadedAt == started else { return }
+            if hasAppeared {
+                spinner.stopAnimating()
+            } else if !webView.isLoading, errorView.isHidden {
+                // Never came, and WebKit didn't say why. Not a blank screen.
+                DebugLog.add("[\(role.script)] nothing loaded")
+                showError()
+            }
         }
     }
 
@@ -209,6 +229,10 @@ final class Page: NSObject {
         // Cancelled, or replaced by another load: not a failure.
         if error.code == NSURLErrorCancelled || (error.domain == "WebKitErrorDomain" && error.code == 102) { return }
         DebugLog.add("[\(role.script)] load failed: \(error.domain) \(error.code)")
+        showError()
+    }
+
+    private func showError() {
         spinner.stopAnimating()
         refresh.endRefreshing()
         errorView.isHidden = false
@@ -276,6 +300,7 @@ extension Page: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         errorView.isHidden = true
+        hasAppeared = true
         // WebKit turns this back on with every page.
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
     }
