@@ -43,6 +43,9 @@ final class Page: NSObject {
     private let errorView = ErrorView()
     private var hasAppeared = false
     private var offsetWatch: NSKeyValueObservation?
+    /// WebKit may scroll again right after being corrected. Without a limit
+    /// the two could go on forever, with the page frozen.
+    private var undosLeft = 0
     private let refresh = UIRefreshControl()
     private var isVisible = true
     private var needsReload = false
@@ -88,6 +91,10 @@ final class Page: NSObject {
         offsetWatch = webView.scrollView.observe(\.contentOffset) { [weak self] scroll, _ in
             MainActor.assumeIsolated { self?.undoKeyboardScroll(scroll) }
         }
+        let center = NotificationCenter.default
+        for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardDidHideNotification] {
+            center.addObserver(self, selector: #selector(keyboardMoved), name: name, object: nil)
+        }
         spinner.color = role == .story ? .white : nil
         errorView.isHidden = true
         errorView.onRetry = { [weak self] in self?.retry() }
@@ -106,9 +113,17 @@ final class Page: NSObject {
     }
 
     private func undoKeyboardScroll(_ scroll: UIScrollView) {
-        guard role == .story || route == "thread", !scroll.isTracking, !scroll.isDecelerating else { return }
+        guard undosLeft > 0, role == .story || route == "thread", !scroll.isTracking, !scroll.isDecelerating else { return }
         let end = role == .story ? 0 : max(0, scroll.contentSize.height - scroll.bounds.height)
-        if scroll.contentOffset.y > end + 0.5 { scroll.contentOffset.y = end }
+        guard scroll.contentOffset.y > end + 0.5 else { return }
+        undosLeft -= 1
+        if undosLeft == 0 { DebugLog.add("[\(role.script)] keyboard scroll: gave up at \(scroll.contentOffset.y), wanted \(end)") }
+        scroll.contentOffset.y = end
+    }
+
+    @objc private func keyboardMoved() {
+        undosLeft = 10
+        undoKeyboardScroll(webView.scrollView)
     }
 
     /// Ends the web view's process instead of waiting for WebKit to notice.

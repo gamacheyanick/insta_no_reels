@@ -85,6 +85,12 @@ jobs:
               for frame in report['threads'][report.get('faultingThread', 0)]['frames'][:30]:
                   print('CRASH  ', images[frame['imageIndex']].get('name'), frame.get('symbol'), frame.get('sourceFile', ''), frame.get('sourceLine', ''))
           PY
+      - name: The app's log
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'process == "InstaNoReels" AND eventMessage BEGINSWITH "INR"' | cut -c1-240 | tail -400 | sed 's/^/APP /'
       - name: Screenshots
         if: always()
         run: |

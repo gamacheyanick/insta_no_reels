@@ -74,7 +74,9 @@ final class UITests: XCTestCase {
         for _ in 0..<4 where !comments.isHittable { web.swipeUp(velocity: .slow) }
         shot("03-scrolled")
         let before = comments.frame.minY
-        // From the very edge, slightly inside it, and at the edge again.
+        // From the very edge, slightly inside it, and in between. All are
+        // tried, so a failure shows which ones work.
+        var stuck: [Double] = []
         for start in [0.002, 0.05, 0.02] {
             comments.tap()
             expect(text("Comments"), "comments page")
@@ -82,9 +84,16 @@ final class UITests: XCTestCase {
             shot("04-comments")
             app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-            expectGone(text("Comments"), "comments page after swiping back from \(start)")
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: text("Comments"))
+            if XCTWaiter.wait(for: [gone], timeout: 8) != .completed {
+                shot("FAILED-swipe-\(start)")
+                stuck.append(start)
+                tab("home").tap() // closes it
+                expectGone(text("Comments"), "comments page after tapping Home")
+            }
             XCTAssertEqual(comments.frame.minY, before, accuracy: 2, "the feed moved")
         }
+        XCTAssertEqual(stuck, [], "swiping back did nothing from here")
         shot("05-back-in-feed")
     }
 

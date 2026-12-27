@@ -168,7 +168,7 @@ final class Browser: NSObject, PageDelegate {
         swipe.delegate = self
         page.view.addGestureRecognizer(swipe)
 
-        UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0) {
+        UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: .allowUserInteraction) {
             self.slide(to: 1)
         }
     }
@@ -216,9 +216,15 @@ final class Browser: NSObject, PageDelegate {
         let width = max(content.bounds.width, 1)
         let moved = max(0, gesture.translation(in: content).x) / width
         switch gesture.state {
+        case .began:
+            // Off and on again cancels a scroll in progress.
+            let scrolling = detail?.webView.scrollView.panGestureRecognizer
+            scrolling?.isEnabled = false
+            scrolling?.isEnabled = true
         case .changed:
             slide(to: 1 - moved)
         case .ended, .cancelled, .failed:
+            DebugLog.add("swipe back ended \(gesture.state.rawValue) at \(moved)")
             if gesture.state == .ended, moved > 0.4 || gesture.velocity(in: content).x > 600 {
                 closeDetail(animated: true)
             } else {
@@ -361,10 +367,14 @@ extension Browser: UIGestureRecognizerDelegate {
         guard let detail, let pan = gesture as? UIPanGestureRecognizer else { return false }
         let moved = pan.translation(in: content)
         let start = pan.location(in: content).x - moved.x
-        guard start < 36, moved.x > abs(moved.y) else { return false }
+        guard start < 36 else { return false }
         // Further in, the page's own back swipe goes back one page first.
-        return !detail.webView.canGoBack || detail.isAtRoot
+        let begins = moved.x > abs(moved.y) && (!detail.webView.canGoBack || detail.isAtRoot)
+        DebugLog.add("swipe back from \(Int(start)) by \(Int(moved.x)),\(Int(moved.y)): \(begins)")
+        return begins
     }
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
+    // Alongside WebKit's own recognizers, or on iOS 26 they can keep this one
+    // from ever starting. The page's scrolling is stopped once it does.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
