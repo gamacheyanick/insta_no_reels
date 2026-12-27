@@ -161,10 +161,12 @@ final class Browser: NSObject, PageDelegate {
         page.view.layer.shadowOpacity = 0.15
         page.view.layer.shadowRadius = 8
 
-        let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgeSwiped))
-        edge.edges = .left
-        edge.delegate = self
-        page.view.addGestureRecognizer(edge)
+        // Not UIScreenEdgePanGestureRecognizer: it misses swipes that start
+        // slightly inside the edge, which is where thumbs start.
+        let swipe = UIPanGestureRecognizer(target: self, action: #selector(swipedBack))
+        swipe.maximumNumberOfTouches = 1
+        swipe.delegate = self
+        page.view.addGestureRecognizer(swipe)
 
         UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0) {
             self.slide(to: 1)
@@ -210,7 +212,7 @@ final class Browser: NSObject, PageDelegate {
         }
     }
 
-    @objc private func edgeSwiped(_ gesture: UIScreenEdgePanGestureRecognizer) {
+    @objc private func swipedBack(_ gesture: UIPanGestureRecognizer) {
         let width = max(content.bounds.width, 1)
         let moved = max(0, gesture.translation(in: content).x) / width
         switch gesture.state {
@@ -356,8 +358,11 @@ final class Browser: NSObject, PageDelegate {
 
 extension Browser: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard let detail, let pan = gesture as? UIPanGestureRecognizer else { return false }
+        let moved = pan.translation(in: content)
+        let start = pan.location(in: content).x - moved.x
+        guard start < 36, moved.x > abs(moved.y) else { return false }
         // Further in, the page's own back swipe goes back one page first.
-        guard let detail else { return false }
         return !detail.webView.canGoBack || detail.isAtRoot
     }
 

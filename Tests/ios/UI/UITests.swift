@@ -74,15 +74,17 @@ final class UITests: XCTestCase {
         for _ in 0..<4 where !comments.isHittable { web.swipeUp(velocity: .slow) }
         shot("03-scrolled")
         let before = comments.frame.minY
-        comments.tap()
-        expect(text("Comments"), "comments page")
-        sleep(1)
-        shot("04-comments")
-        // Edge swipe, slowly, like a thumb.
-        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
-        left.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        expectGone(text("Comments"), "comments page after swiping back")
-        XCTAssertEqual(comments.frame.minY, before, accuracy: 2, "the feed moved")
+        // From the very edge, slightly inside it, and at the edge again.
+        for start in [0.002, 0.05, 0.02] {
+            comments.tap()
+            expect(text("Comments"), "comments page")
+            sleep(1)
+            shot("04-comments")
+            app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+            expectGone(text("Comments"), "comments page after swiping back from \(start)")
+            XCTAssertEqual(comments.frame.minY, before, accuracy: 2, "the feed moved")
+        }
         shot("05-back-in-feed")
     }
 
