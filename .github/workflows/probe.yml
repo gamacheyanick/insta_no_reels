@@ -1,0 +1,13 @@
+name: probe
+on: { push: { branches: [claude/pensive-bell-nxzkva] } }
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - run: |
+          xcodebuild -version; ls /Applications | grep Xcode; xcrun simctl list devices available | head -40; node -v
+          curl -sI https://www.instagram.com/accounts/login/ | head -5
+          echo hi > hi.txt
+      - uses: actions/upload-artifact@v5
+        with: { name: hi, path: hi.txt }
