@@ -2,6 +2,10 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      repeat:
+        description: "One app test to run 8 times, such as test3Messages (for freezes that come and go)"
+        default: ""
   push:
     branches: [main, "claude/**"]
 
@@ -20,7 +24,7 @@ jobs:
 
   app-tests:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -59,7 +63,9 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       - name: Test
-        timeout-minutes: 20
+        timeout-minutes: 25
+        env:
+          REPEAT: ${{ inputs.repeat }}
         run: |
           mkdir -p /tmp/shots
           xcrun simctl bootstatus "$UDID" -b | tail -1 # the first start sets things up for minutes
@@ -68,6 +74,7 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            ${REPEAT:+"-only-testing:UITests/UITests/$REPEAT" -test-iterations 8} \
             -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed"
           exit ${PIPESTATUS[0]}
       - name: Crash reports

@@ -150,6 +150,13 @@ final class UITests: XCTestCase {
         sleep(2)
         shot("13-chat-keyboard")
         XCTAssertLessThanOrEqual(app.webViews.textFields.firstMatch.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        // Over and over: correcting WebKit's scrolling here once froze a chat.
+        for _ in 0..<4 {
+            text("nice one").tap()
+            expectGone(app.keyboards.firstMatch, "keyboard after tapping the chat")
+            app.webViews.textFields.firstMatch.tap()
+            expect(app.keyboards.firstMatch, "keyboard again")
+        }
         app.webViews.textFields.firstMatch.typeText("on my way\n")
         let photo = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Use the mobile app'")).firstMatch
         if app.keyboards.firstMatch.exists { app.webViews.staticTexts["nice one"].firstMatch.tap() }
