@@ -194,7 +194,13 @@ final class Page: NSObject {
 
     /// Runs an async function body and returns what it returned.
     func call(_ body: String, _ arguments: [String: Any] = [:]) async -> Any? {
-        try? await webView.callAsyncJavaScript(body, arguments: arguments, in: nil, contentWorld: .page)
+        // The Objective-C call. The Swift one needs libswiftWebKit, which the
+        // iOS 18.4+ simulators can't find: the app would die at launch.
+        await withCheckedContinuation { done in
+            webView.__callAsyncJavaScript(body, arguments: arguments, inFrame: nil, in: .page) { result, _ in
+                done.resume(returning: result)
+            }
+        }
     }
 
     var isAtRoot: Bool { webView.url?.path == root?.path }

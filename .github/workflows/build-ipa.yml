@@ -78,6 +78,7 @@ jobs:
         if: always()
         run: |
           # Also into the log, so they can be looked at without the artifact.
+          shopt -s nullglob
           for f in /tmp/shots/*.png; do
             sips -s format jpeg -s formatOptions 60 --resampleWidth 390 "$f" --out "${f%.png}.jpg" >/dev/null
             echo "SHOT $(basename "$f" .png) $(base64 -i "${f%.png}.jpg" | tr -d '\n')"
@@ -101,6 +102,8 @@ jobs:
             -configuration Release -sdk iphoneos -derivedDataPath build -quiet \
             MARKETING_VERSION=2.0.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          # See Page.call. (A Release build is one file, a Debug one isn't.)
+          if otool -L build/Build/Products/Release-iphoneos/InstaNoReels.app/InstaNoReels | grep libswiftWebKit; then exit 1; fi
           mkdir Payload
           cp -r build/Build/Products/Release-iphoneos/InstaNoReels.app Payload/
           zip -qr InstaNoReels.ipa Payload
