@@ -327,6 +327,7 @@ extension Page: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        spinner.stopAnimating() // a slow page that never says it's ready
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         refresh.endRefreshing()
         delegate?.pageFinishedLoading(self)

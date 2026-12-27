@@ -69,19 +69,24 @@ jobs:
         run: |
           mkdir -p /tmp/shots
           xcrun simctl bootstatus "$UDID" -b | tail -1 # the first start sets things up for minutes
-          node Tests/mock/server.js 8787 & 
+          node Tests/mock/server.js 8787 &
+          # What the app is busy with, for tests that get stuck.
+          (while sleep 30; do
+            echo "== $(date -u +%T) $(ps -Ao %cpu,comm | grep -E 'InstaNoReels$|WebContent$' | sed 's|/.*/||' | sort -rn | head -4 | tr '\n' ' ')"
+            sample InstaNoReels 1 2>/dev/null | grep -A28 'com.apple.main-thread' | cut -c1-170
+          done > /tmp/busy.txt) &
           TEST_RUNNER_SHOTS=/tmp/shots xcodebuild test-without-building -project InstaNoReels.xcodeproj -scheme InstaNoReels \
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             ${REPEAT:+"-only-testing:UITests/UITests/$REPEAT" -test-iterations 8} \
-            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed"
+            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed|^ +t = "
           exit ${PIPESTATUS[0]}
       - name: Crash reports
         if: failure()
         run: |
           xcrun simctl io "$UDID" screenshot /tmp/shots/LAST.png || true
-          (sample InstaNoReels 2 2>/dev/null || true) | grep -A40 "Call graph" | sed 's/^/STUCK /' | cut -c1-200
+          sed 's/^/BUSY /' /tmp/busy.txt || true
           python3 - <<'PY'
           import glob, json, os
           for path in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/InstaNoReels*.ips'))[:3]:
