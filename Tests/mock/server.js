@@ -10,6 +10,7 @@ const path = require('path');
 const PEOPLE = ['maya.films', 'theo_runs', 'lina.bakes', 'oscar.k', 'nadia_draws', 'jules.mtl', 'priya.climbs', 'sam_on_film', 'coralie.g', 'benoit_vtt', 'zoe.ceramics', 'hugo.surfs', 'ines.reads', 'marc_andre88', 'tess.gardens'];
 const ME = { pk: '1001', username: 'test.account' };
 const now = () => Math.floor(Date.now() / 1000);
+const START = now();
 const pic = (s) => `/img/a-${s}.svg`;
 const user = (name) => ({ pk: String(2000 + PEOPLE.indexOf(name)), username: name, profile_pic_url: pic(name) });
 
@@ -91,7 +92,7 @@ const server = http.createServer((req, res) => {
       }
       if (p.startsWith('/api/v1/discover/web/explore_grid')) { hit('explore'); return json(res, { items: [] }); }
       if (p.startsWith('/api/v1/direct_v2/inbox')) {
-        return json(res, { inbox: { unseen_count: 2, threads: PEOPLE.slice(0, 8).map((n, i) => ({ thread_id: '34028' + i, thread_v2_id: '77' + i, thread_title: n, users: [user(n)], last_permanent_item: { item_id: 'i' + i, user_id: user(n).pk, timestamp: String((now() - i * 4000) * 1e6), item_type: 'text', text: 'hey' }, last_seen_at: i > 1 ? { [ME.pk]: { timestamp: String(now() * 1e6) } } : {} })) } });
+        return json(res, { inbox: { unseen_count: 2, threads: PEOPLE.slice(0, 8).map((n, i) => ({ thread_id: '34028' + i, thread_v2_id: '77' + i, thread_title: n, users: [user(n)], last_permanent_item: { item_id: 'i' + i, user_id: user(n).pk, timestamp: String((START - i * 4000) * 1e6), item_type: 'text', text: 'hey' }, last_seen_at: i > 1 ? { [ME.pk]: { timestamp: String(now() * 1e6) } } : {} })) } });
       }
       const thread = /^\/api\/v1\/direct_v2\/threads\/(\w+)/.exec(p);
       if (thread) {

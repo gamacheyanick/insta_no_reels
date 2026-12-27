@@ -141,6 +141,8 @@ final class Browser: NSObject, PageDelegate {
 
     private func updateBar() {
         guard let page = front else { return }
+        // A photo from a chat is on black, up to the screen's edges.
+        host?.setDark(page.overlayOpen)
         let hidden = !wasLoggedIn || page.overlayOpen || ["thread", "login", "create", "stories"].contains(page.route)
         host?.setBar(visible: !hidden)
     }

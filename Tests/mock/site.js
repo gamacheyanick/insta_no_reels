@@ -103,7 +103,7 @@
     s.querySelector('.x').onclick = function () { feed('ranked', B.rankedFeed); go('/'); };
     mount.appendChild(s);
     if (!isAd) go('/stories/' + who.user.username + '/' + items[n].id + '/', location.pathname.indexOf('/stories/') === 0);
-    timers.push(setInterval(next, 5000));
+    timers.push(setInterval(function () { if (!s.contains(document.activeElement)) next(); }, 5000)); // waits while you type
   }
   function storyByLink(name) {
     clear();

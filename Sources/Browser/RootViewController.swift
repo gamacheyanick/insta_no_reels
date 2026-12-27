@@ -22,6 +22,8 @@ final class RootViewController: UIViewController {
     private var limitScreen: UIViewController?
     private let network = NWPathMonitor()
     private var hidReels = false
+    private var storyIsOpen = false
+    private var isDark = false
     private var statusStyle = UIStatusBarStyle.default
 
     override var preferredStatusBarStyle: UIStatusBarStyle { statusStyle }
@@ -150,8 +152,21 @@ final class RootViewController: UIViewController {
         view.setNeedsLayout()
     }
 
+    /// While a story is playing.
     func setStatusBar(light: Bool) {
-        statusStyle = light ? .lightContent : .default
+        storyIsOpen = light
+        updateStatusBar()
+    }
+
+    func setDark(_ dark: Bool) {
+        guard dark != isDark else { return }
+        isDark = dark
+        backdrop.backgroundColor = dark ? .black : .systemBackground
+        updateStatusBar()
+    }
+
+    private func updateStatusBar() {
+        statusStyle = storyIsOpen || isDark ? .lightContent : .default
         setNeedsStatusBarAppearanceUpdate()
     }
 

@@ -174,7 +174,7 @@ final class UITests: XCTestCase {
         app.launch()
         expect(app.webViews.buttons["Accounts and settings"].firstMatch, "still logged in after a restart")
         app.webViews.buttons["Accounts and settings"].firstMatch.tap()
-        expect(app.staticTexts["Accounts"], "menu")
+        expect(app.navigationBars["InstaNoReels"], "menu")
         sleep(1)
         shot("20-menu")
         app.buttons["Done"].tap()
