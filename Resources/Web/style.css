@@ -28,7 +28,7 @@ html[data-inr-route="search"] a[href^="/explore/tags/"],
 html[data-inr-route="search"] a[href^="/explore/locations/"] { display: none !important; }
 
 /* Home: Instagram's own header is replaced by the one in home.js. */
-html[data-inr-role="home"][data-inr-route="home"][data-inr-chrome] header { display: none !important; }
+html[data-inr-role="home"][data-inr-route="home"][data-inr-chrome] header:not(article header, [role="dialog"] header) { display: none !important; }
 #inr-chrome { display: none; }
 html[data-inr-role="home"][data-inr-route="home"] #inr-chrome { display: block; }
 

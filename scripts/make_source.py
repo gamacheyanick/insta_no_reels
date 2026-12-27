@@ -3,6 +3,8 @@
 Everything is read from the app itself: SideStore refuses an app whose
 version or permissions differ from what its source says.
 Format: https://faq.altstore.io/developers/make-a-source
+No marketplaceID or buildVersion: with those SideStore takes it for a
+notarized source and won't add it.
 """
 import datetime
 import json
@@ -30,7 +32,6 @@ app = {
     "versions": [
         {
             "version": version,
-            "buildVersion": info["CFBundleVersion"],
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "downloadURL": f"https://github.com/{repo}/releases/download/v{version}/InstaNoReels.ipa",
             "size": os.path.getsize(ipa),

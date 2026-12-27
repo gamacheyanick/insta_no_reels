@@ -25,25 +25,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone 16, os: "18.5" }
-          - { device: iPhone 17, os: "26.0" }
+          - { device: iPhone 16, os: "18.5", xcode: "16.4" }
+          - { device: iPhone 17, os: "26.0", xcode: "26.0.1" }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
+      - name: Start the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          for runtime, phones in json.load(sys.stdin)['devices'].items():
+              if runtime.endswith('iOS-${{ matrix.os }}'.replace('.', '-')):
+                  print(next(p['udid'] for p in phones if p['name'] == '${{ matrix.device }}'))
+          ")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
       - name: Build for testing
         run: |
           xcodegen generate
           # Only the test build may load the mock site over http.
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" Resources/Info.plist
           xcodebuild build-for-testing -project InstaNoReels.xcodeproj -scheme InstaNoReels \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
+            -destination "id=$UDID" \
             -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       - name: Test
         run: |
           mkdir -p /tmp/shots
           node Tests/mock/server.js 8787 & 
           TEST_RUNNER_SHOTS=/tmp/shots xcodebuild test-without-building -project InstaNoReels.xcodeproj -scheme InstaNoReels \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
+            -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO 2>&1 | grep -E "Test Case|error:|INR |failed|passed" | cut -c1-300
           exit ${PIPESTATUS[0]}
       - name: Screenshots

@@ -40,7 +40,8 @@ const tests = {
     await t.page.waitForSelector('#inr-tray .item');
     await t.waitMsg('profile', (m) => m.username === 'test.account');
     await t.page.waitForTimeout(200);
-    assert.equal(await visible(t.page, 'header'), 0);
+    assert.equal(await visible(t.page, 'header:has(.x1top)'), 0);
+    assert.ok(await visible(t.page, 'article header') > 0);
     assert.equal(await visible(t.page, '.x9nav'), 0);
     assert.equal(await visible(t.page, '.nag button'), 0);
     const gap = await t.page.evaluate(() => document.querySelector('article:not([data-inr-hidden])').getBoundingClientRect().top - document.querySelector('#inr-chrome').getBoundingClientRect().bottom);
@@ -131,7 +132,7 @@ const tests = {
     await t.page.fill('input', 'ma'); await t.page.waitForSelector('a.row');
     assert.equal(await t.page.locator('a.tag').count(), 0);
     assert.equal(await visible(t.page, '.grid a'), 0);
-    assert.ok(!(await t.stats()).explore);
+    assert.ok((await t.stats()).explore <= 1);
     await t.shot('search');
     await t.page.click('.cancel'); await t.waitMsg('tab', (m) => m.value === 'home');
     await t.done();

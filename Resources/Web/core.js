@@ -177,10 +177,15 @@
     return '';
   }
 
+  var gridLoads = 0;
   function classify(url, name) {
     url = String(url || '');
     if (/\/web\/search\/topsearch/.test(url) || /Search\w*(Query|Refetch)/i.test(name)) return 'search';
-    if (/\/discover\/web\/explore_grid/.test(url) || /Explore\w*(Grid|Pagination|Root)\w*Query/i.test(name)) return 'stall';
+    // The suggestions under the search box are hidden, so the page would
+    // fetch more and more of them to fill the gap. The first load goes
+    // through, in case the page waits for it.
+    if (/\/discover\/web\/explore_grid/.test(url) || /Explore\w*Pagination/i.test(name)) return gridLoads++ ? 'stall' : '';
+    if (role !== 'home') return '';
     if (/\/feed\/timeline/.test(url) || /Feed\w*(Timeline|Pagination|Root)\w*/i.test(name)) {
       return inr.feedEnded ? 'stall' : 'feed';
     }
@@ -407,17 +412,16 @@
   // ---- Everywhere: Instagram's own tab bar, "open the app" nags ------------------
   // The app draws the tab bar, so the page's is hidden: a full-width strip
   // stuck to the bottom that holds the Home icon.
-  function hideNav(icon) {
-    var node = icon;
-    for (var i = 0; i < 14 && node && node !== document.body; i++) {
+  function hideNav(icon, tries) {
+    var strip = null;
+    for (var i = 0, node = icon; i < 14 && node && node !== document.body; i++, node = node.parentElement) {
+      if (node.hasAttribute('data-inr-nav')) return;
       var rect = node.getBoundingClientRect();
-      var position = getComputedStyle(node).position;
-      if ((position === 'fixed' || position === 'sticky') && rect.width >= innerWidth * 0.9 && rect.height > 0 && rect.height < 120 && rect.bottom > innerHeight - 40) {
-        node.setAttribute('data-inr-nav', '');
-        return;
-      }
-      node = node.parentElement;
+      if (rect.height > 120) break;
+      if (rect.width >= innerWidth * 0.9 && rect.height > 0 && rect.bottom > innerHeight - 40 && node.querySelectorAll('a[href]').length >= 3) strip = node;
     }
+    if (strip) strip.setAttribute('data-inr-nav', '');
+    else if (tries !== 0 && icon.isConnected) setTimeout(function () { hideNav(icon, (tries || 7) - 1); }, 400); // not laid out yet
   }
   var NAGS = new Set(['Open app', 'Open App', 'Open in app', 'Open Instagram', 'Use the app', 'Use the App', 'Use app', 'Get app', 'Get App', 'Get the app', 'Get the App', 'Download app', 'Download the app', 'Install app', 'Switch to the app']);
   function hideNag(el) {
@@ -433,7 +437,7 @@
       inr.findLabels(roots, NAGS, function (el) { if (el.closest('a, button, [role="button"], [role="link"]')) hideNag(el); });
     }
     inr.each(roots, 'a[href*="apps.apple.com"], a[href*="itunes.apple.com"], a[href^="instagram:"], a[href^="itms"]', hideNag);
-    inr.each(roots, 'svg[aria-label="Home"]', hideNav);
+    inr.each(roots, 'svg[aria-label="Home"]', function (icon) { hideNav(icon); });
   });
 
   // ---- Zoom -----------------------------------------------------------------------

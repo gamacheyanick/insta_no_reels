@@ -30,7 +30,7 @@
 
   function likes(el) { return el.querySelectorAll('svg[aria-label="Like"], svg[aria-label="Unlike"]').length; }
   function isChrome(el) {
-    return el === document.body || el.tagName === 'MAIN' || !!el.querySelector('input, nav, [role="navigation"], header, #inr-chrome');
+    return el === document.body || el.tagName === 'MAIN' || !!el.querySelector('nav, [role="navigation"], header:not(article header), #inr-chrome');
   }
   function hasMedia(el) {
     if (el.querySelector('video')) return true;
@@ -163,7 +163,8 @@
       return true;
     }
 
-    var comment = target.closest('svg[aria-label="Comment"]') || (target.closest('[role="button"], button') || target).querySelector('svg[aria-label="Comment"]');
+    var button = target.closest('[role="button"], button');
+    var comment = target.closest('svg[aria-label="Comment"]') || (button && button.querySelector('svg[aria-label="Comment"]'));
     if (comment && comment.closest('article')) {
       var permalink = comment.closest('article').querySelector('a[href^="/p/"], a[href^="/reel/"]');
       var id = permalink && /^\/(?:p|reel)\/([\w-]+)/.exec(permalink.getAttribute('href'));

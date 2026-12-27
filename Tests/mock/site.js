@@ -24,8 +24,8 @@
   function post(e) {
     var label = e.kind === 'ad' ? 'Ad' : e.kind === 'suggested' ? 'Suggested for you' : '';
     var link = (e.kind === 'reel' ? '/reel/' : '/p/') + e.id + '/';
-    var a = el('<article data-kind="' + e.kind + '"><div class="ph"><div role="button"><img alt="' + e.name + '\'s profile picture" src="' + img(e.name) + '"></div><div><a href="/' + e.name + '/"><b>' + e.name + '</b></a><small>' + label + '</small></div></div>' +
-      '<img class="media" src="/img/p-' + e.id + '.svg" alt="Photo"><div class="acts"><div role="button" class="lk">' + icon('Like', HEART) + '</div><div role="button" class="cm">' + icon('Comment') + '</div><div role="button">' + icon('Share') + '</div></div>' +
+    var a = el('<article data-kind="' + e.kind + '"><header class="ph"><div role="button"><img alt="' + e.name + '\'s profile picture" src="' + img(e.name) + '"></div><div><a href="/' + e.name + '/"><b>' + e.name + '</b></a><small>' + label + '</small></div></header>' +
+      '<img class="media" src="/img/p-' + e.id + '.svg" alt="Photo"><input hidden><div class="acts"><div role="button" class="lk">' + icon('Like', HEART) + '</div><div role="button" class="cm">' + icon('Comment') + '</div><div role="button">' + icon('Share') + '</div></div>' +
       '<div class="body"><b>' + e.likes + ' likes</b><div><b>' + e.name + '</b> ' + e.caption + '</div><a href="' + link + 'comments/">View all 12 comments</a><br><a href="' + link + '"><time>2h</time></a></div></article>');
     a.querySelector('[role=button]').onclick = function () { profile(e.name); go('/' + e.name + '/'); };
     a.querySelector('.cm').onclick = function () { postPage(e.id); go('/p/' + e.id + '/comments/'); };
@@ -165,7 +165,8 @@
       };
       x.send();
     };
-    fetch('/api/v1/discover/web/explore_grid/').then(function (r) { return r.json(); }).catch(function () {});
+    var grab = function () { fetch('/api/v1/discover/web/explore_grid/').then(function (r) { return r.json(); }).then(function () { if (main.isConnected) setTimeout(grab, 50); }).catch(function () {}); };
+    grab();
   }
   function login() {
     clear();
