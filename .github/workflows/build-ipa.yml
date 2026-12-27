@@ -51,14 +51,29 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       - name: Test
+        timeout-minutes: 20
         run: |
           mkdir -p /tmp/shots
           node Tests/mock/server.js 8787 & 
           TEST_RUNNER_SHOTS=/tmp/shots xcodebuild test-without-building -project InstaNoReels.xcodeproj -scheme InstaNoReels \
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 2>&1 | grep -E "Test Case|error:|INR |failed|passed" | cut -c1-300
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed" | cut -c1-300
           exit ${PIPESTATUS[0]}
+      - name: Crash reports
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          for path in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/InstaNoReels*.ips'))[:3]:
+              head, body = open(path).read().split('\n', 1)
+              report = json.loads(body)
+              print('CRASH', os.path.basename(path), report.get('exception'), report.get('termination'), report.get('asi'))
+              images = report['usedImages']
+              for frame in report['threads'][report.get('faultingThread', 0)]['frames'][:30]:
+                  print('CRASH  ', images[frame['imageIndex']].get('name'), frame.get('symbol'), frame.get('sourceFile', ''), frame.get('sourceLine', ''))
+          PY
       - name: Screenshots
         if: always()
         run: |
