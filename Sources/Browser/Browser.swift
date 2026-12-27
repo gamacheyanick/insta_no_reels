@@ -34,10 +34,7 @@ final class Browser: NSObject, PageDelegate {
     var presenter: UIViewController { host?.presentedViewController ?? host ?? UIViewController() }
     var hostView: UIView? { host?.view }
 
-    func start() {
-        // Behind everything, so the row is there by the time it's needed.
-        show(.home)
-    }
+    func start() { show(.home) }
 
     func close() {
         isClosed = true
