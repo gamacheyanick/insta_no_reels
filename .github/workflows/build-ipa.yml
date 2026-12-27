@@ -19,27 +19,35 @@ jobs:
       - run: node Tests/web/run.js
 
   app-tests:
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { device: iPhone 16, os: "18.5", xcode: "16.4" }
-          - { device: iPhone 17, os: "26.0", xcode: "26.0.1" }
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+          # Each on the Mac whose own simulators these are: the others are too
+          # slow to finish.
+          - { device: iPhone 16, os: "18", runner: macos-15 }
+          - { device: iPhone 17, os: "26", runner: macos-26 }
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
       - name: Start the simulator
         run: |
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          # The newest one this Xcode supports.
           UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
+          import json, re, sys
+          sdk = tuple(int(n) for n in '$SDK'.split('.'))[:2]
+          found = []
           for runtime, phones in json.load(sys.stdin)['devices'].items():
-              if runtime.endswith('iOS-${{ matrix.os }}'.replace('.', '-')):
-                  print(next(p['udid'] for p in phones if p['name'] == '${{ matrix.device }}'))
+              version = tuple(int(n) for n in re.findall(r'\d+', runtime.split('iOS-')[-1]))[:2]
+              if 'iOS-${{ matrix.os }}-' in runtime and version <= sdk:
+                  found += [(version, p['udid']) for p in phones if p['name'] == '${{ matrix.device }}']
+          print(max(found)[1])
           ")
+          xcrun simctl list devices | grep "$UDID"
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
       - name: Build for testing
