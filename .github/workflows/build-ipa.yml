@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       repeat:
-        description: "One app test to run 8 times, such as test3Messages (for freezes that come and go)"
+        description: "App tests to run 16 times, such as test3Messages test6SwipesWhileBusy (for freezes that come and go)"
         default: ""
   push:
     branches: [main, "claude/**"]
