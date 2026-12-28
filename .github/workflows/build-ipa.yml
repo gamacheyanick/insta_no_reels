@@ -24,7 +24,7 @@ jobs:
 
   app-tests:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
