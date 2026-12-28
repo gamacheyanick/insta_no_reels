@@ -19,21 +19,29 @@
   var PLACEHOLDER = /use the (instagram )?(mobile )?app|only available (on|in) (the )?(instagram |mobile )?app|replayed once|view(ed)? once/i;
 
   function threadID() { var m = /^\/direct\/t\/([^\/]+)/.exec(location.pathname); return m ? m[1] : null; }
-  // Smallest element holding the placeholder's text.
-  function bubbleAt(target) {
+  // The photo bubble that was tapped, never one that only shares the screen
+  // with it: in a short chat even the whole conversation is a small element.
+  function bubbleAt(target, x, y) {
+    var own = (target.textContent || '').trim();
+    if (own && !PLACEHOLDER.test(own) && !/^(photo|video)\b.{0,20}$/i.test(own)) return null;
     for (var node = target, i = 0; i < 6 && node && node !== document.body; i++, node = node.parentElement) {
-      var text = node.textContent || '';
-      if (text.length > 200) return null;
-      if (PLACEHOLDER.test(text)) return node;
+      if (!PLACEHOLDER.test(node.textContent || '')) continue;
+      var inside = allBubbles().filter(function (b) { return node === b || node.contains(b) || b.contains(node); });
+      var edge = 32; // the bubble's padding and icon
+      return inside.filter(function (b) {
+        var r = b.getBoundingClientRect();
+        return x >= r.left - edge && x <= r.right + edge && y >= r.top - edge && y <= r.bottom + edge;
+      }).sort(function (a, b) { return away(a, y) - away(b, y); })[0] || null;
     }
     return null;
   }
+  function away(el, y) { var r = el.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - y); }
   function allBubbles() {
     var found = [];
     var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     var node;
     while ((node = walker.nextNode())) {
-      if (node.nodeValue.length < 200 && PLACEHOLDER.test(node.nodeValue)) found.push(node.parentElement);
+      if (node.nodeValue.length < 200 && PLACEHOLDER.test(node.nodeValue) && found.indexOf(node.parentElement) < 0) found.push(node.parentElement);
     }
     return found;
   }
@@ -55,11 +63,10 @@
   // order the thread data comes in.
   inr.onClick(function (event, target) {
     if (inr.route !== 'thread' || target.closest('#inr-viewer, input, textarea, [contenteditable="true"]')) return false;
-    var bubble = bubbleAt(target);
+    var bubble = bubbleAt(target, event.clientX, event.clientY);
     if (!bubble) return false;
     var all = allBubbles();
-    var index = all.findIndex(function (b) { return b === bubble || bubble.contains(b) || b.contains(bubble); });
-    openPhoto(threadID(), index < 0 ? 0 : all.length - 1 - index, index < 0 ? bubble : all[index]);
+    openPhoto(threadID(), all.length - 1 - all.indexOf(bubble), bubble);
     return true;
   });
 

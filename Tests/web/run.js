@@ -178,6 +178,26 @@ const tests = {
     assert.equal(await t.page.evaluate(() => location.pathname), '/direct/inbox/');
     await t.done();
   },
+  async 'messages: tapping anything else in a short chat opens no photo'() {
+    const t = await open('messages', '/direct/inbox/');
+    await t.page.locator('.row').first().click(); await t.page.waitForSelector('[data-inr-photo]');
+    const chat = await t.page.locator('.chat').boundingBox();
+    const photo = await t.page.locator('.chat p:has([data-inr-photo])').first().boundingBox();
+    const spots = [['a message', () => t.page.getByText('nice one').click()], ['my message', () => t.page.getByText('bringing snacks').click()],
+      ['blank space', () => t.page.mouse.click(chat.x + chat.width / 2, chat.y + 20)], ['beside a photo', () => t.page.mouse.click(chat.x + chat.width - 20, photo.y + photo.height / 2)],
+      ['the message box', () => t.page.locator('.compose input').click()]];
+    for (const only of [2, 1]) { // and with a single photo in the chat
+      if (only === 1) await t.page.evaluate(() => [...document.querySelectorAll('.chat p')].filter((x) => x.querySelector('[data-inr-photo]'))[1].remove());
+      for (const [what, tap] of spots) {
+        await tap(); await t.page.waitForTimeout(350);
+        assert.equal(await t.page.locator('#inr-viewer').count(), 0, what + ' opened a photo');
+      }
+    }
+    // The bubble's own edge, next to the words, still counts as the photo.
+    const last = await t.page.locator('.chat p:has([data-inr-photo])').first().boundingBox();
+    await t.page.mouse.click(last.x + 5, last.y + last.height / 2);
+    await t.page.waitForSelector('#inr-viewer img'); await t.done();
+  },
   async 'messages: the tapped disappearing photo is the one shown'() {
     const t = await open('messages', '/direct/inbox/');
     await t.page.locator('.row').first().click(); await t.page.waitForSelector('[data-inr-photo]');
