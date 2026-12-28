@@ -1,9 +1,10 @@
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// A pan that knows where the finger really went. When the app is busy during
-/// a quick swipe, UIPanGestureRecognizer can end with only its first few
-/// points counted, and the swipe looks like it did nothing.
+/// A pan that knows where the finger really went. On iOS 26, about 1 in 50
+/// swipes back from the very edge ended with UIPanGestureRecognizer having
+/// counted only the first few points (17 of 361), and the page slid back. Why
+/// is not known; a busy app alone doesn't do it (test6SwipesWhileBusy).
 final class Swipe: UIPanGestureRecognizer {
     private weak var finger: UITouch?
     private var start = CGPoint.zero
