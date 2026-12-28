@@ -34,7 +34,7 @@ enum StuckAnimations {
     private static func visit(_ layer: CALayer, path: String, into running: inout [String: String]) {
         let address = UInt(bitPattern: ObjectIdentifier(layer).hashValue)
         for key in layer.animationKeys() ?? [] {
-            guard let animation = layer.animation(forKey: key) else { continue }
+            guard !key.hasPrefix("match-"), let animation = layer.animation(forKey: key) else { continue } // match-: iOS 26's glass
             running["\(address) \(key)"] = "\(key) \(type(of: animation)) \(animation.duration)s x\(animation.repeatCount) in \(path.suffix(150))"
         }
         if let scroll = layer.delegate as? UIScrollView, scroll.isDragging || scroll.isDecelerating || scroll.isZooming {

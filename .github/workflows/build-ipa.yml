@@ -63,13 +63,18 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       - name: Test
-        timeout-minutes: 25
+        timeout-minutes: 60
         env:
           REPEAT: ${{ inputs.repeat }}
         run: |
           mkdir -p /tmp/shots
           xcrun simctl bootstatus "$UDID" -b | tail -1 # the first start sets things up for minutes
           node Tests/mock/server.js 8787 &
+          # A new simulator's very first web page can take half a minute.
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/InstaNoReels.app
+          SIMCTL_CHILD_INR_BASE_URL=http://localhost:8787 xcrun simctl launch "$UDID" com.personal.instanoreels
+          sleep 45
+          xcrun simctl terminate "$UDID" com.personal.instanoreels || true
           # What the app is busy with, for tests that get stuck.
           (while sleep 30; do
             echo "== $(date -u +%T) $(ps -Ao %cpu,comm | grep -E 'InstaNoReels$|WebContent$' | sed 's|/.*/||' | sort -rn | head -4 | tr '\n' ' ')"
@@ -79,7 +84,7 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
-            ${REPEAT:+"-only-testing:UITests/UITests/$REPEAT" -test-iterations 8} \
+            ${REPEAT:+"-only-testing:UITests/UITests/$REPEAT" -test-iterations 16} \
             -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed|^ +t = "
           exit ${PIPESTATUS[0]}
       - name: Crash reports
@@ -102,7 +107,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: |
-          xcrun simctl spawn "$UDID" log show --last 25m --style compact --predicate 'process == "InstaNoReels" AND eventMessage BEGINSWITH "INR"' | cut -c1-240 | tail -400 | sed 's/^/APP /'
+          xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'process == "InstaNoReels" AND eventMessage BEGINSWITH "INR"' | cut -c1-240 | tail -1500 | sed 's/^/APP /'
       - name: Screenshots
         if: always()
         run: |
