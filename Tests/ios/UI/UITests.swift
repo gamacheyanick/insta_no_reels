@@ -7,6 +7,10 @@ final class UITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // Now and then on iOS 18, XCTest stops hearing that animations ended
+        // and waits 60 s at each step, though the app is idle and answers.
+        // Everything is still checked; the workflow warns when it happens.
+        executionTimeAllowance = 25 * 60
         app.launchEnvironment["INR_BASE_URL"] = "http://localhost:8787"
         addUIInterruptionMonitor(withDescription: "permissions") { alert in
             guard alert.buttons["Allow"].exists else { return false }
