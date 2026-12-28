@@ -117,6 +117,7 @@ final class Page: NSObject {
         let end = role == .story ? 0 : max(0, scroll.contentSize.height - scroll.bounds.height)
         guard scroll.contentOffset.y > end + 0.5 else { return }
         undosLeft -= 1
+        DebugLog.add("[\(role.script)] keyboard scroll: \(scroll.contentOffset.y) back to \(end)")
         if undosLeft == 0 { DebugLog.add("[\(role.script)] keyboard scroll: gave up at \(scroll.contentOffset.y), wanted \(end)") }
         scroll.contentOffset.y = end
     }
