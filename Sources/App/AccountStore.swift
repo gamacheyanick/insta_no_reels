@@ -13,6 +13,9 @@ struct Account: Identifiable, Codable, Equatable {
     /// Detected from the page once logged in; nil until then.
     var username: String?
 
+    /// The profile picture, for the tab bar.
+    var picture: String?
+
     var id: String { storeID?.uuidString ?? "default" }
 
     var dataStore: WKWebsiteDataStore {
@@ -23,10 +26,10 @@ struct Account: Identifiable, Codable, Equatable {
     }
 }
 
+@MainActor
 final class AccountStore: ObservableObject {
     @Published private(set) var accounts: [Account]
     @Published private(set) var currentID: String
-    @Published var isPickerPresented = false
 
     private let defaults = UserDefaults.standard
     private let accountsKey = "accounts"
@@ -40,7 +43,7 @@ final class AccountStore: ObservableObject {
            !saved.isEmpty {
             loaded = saved
         } else {
-            loaded = [Account(storeID: nil, username: nil)]
+            loaded = [Account(storeID: nil, username: nil, picture: nil)]
         }
 
         let savedCurrent = defaults.string(forKey: "currentAccountID")
@@ -61,7 +64,7 @@ final class AccountStore: ObservableObject {
 
     /// The current account id as last saved — readable without an
     /// instance, for background work that runs outside the UI.
-    static var persistedCurrentID: String {
+    nonisolated static var persistedCurrentID: String {
         UserDefaults.standard.string(forKey: "currentAccountID") ?? "default"
     }
 
@@ -81,7 +84,7 @@ final class AccountStore: ObservableObject {
     /// A fresh, empty data store — the web view lands on Instagram's login
     /// page for it.
     func addAccount() {
-        let account = Account(storeID: UUID(), username: nil)
+        let account = Account(storeID: UUID(), username: nil, picture: nil)
         accounts.append(account)
         currentID = account.id
         save()
@@ -95,16 +98,24 @@ final class AccountStore: ObservableObject {
         save()
 
         SessionCookieStore.remove(accountID: removed.id)
-        if let storeID = removed.storeID {
-            WKWebsiteDataStore.remove(forIdentifier: storeID) { _ in }
+        // The web views using this data are only now being torn down, and
+        // WebKit refuses to delete a store that's still in use.
+        Task {
+            for delay in [2.0, 5.0, 15.0] {
+                try? await Task.sleep(for: .seconds(delay))
+                guard let storeID = removed.storeID else {
+                    await WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+                    return
+                }
+                if (try? await WKWebsiteDataStore.remove(forIdentifier: storeID)) != nil { return }
+            }
         }
     }
 
-    func setUsername(_ username: String, for accountID: String) {
-        guard let index = accounts.firstIndex(where: { $0.id == accountID }),
-              accounts[index].username != username
-        else { return }
+    func setProfile(username: String, picture: String?, for accountID: String) {
+        guard let index = accounts.firstIndex(where: { $0.id == accountID }) else { return }
         accounts[index].username = username
+        accounts[index].picture = picture
         save()
     }
 

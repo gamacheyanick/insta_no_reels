@@ -1,0 +1,87 @@
+/* Everything that can be hidden by a rule is hidden here: it applies before
+   first paint and costs nothing while scrolling. `core.js` keeps
+   data-inr-route on <html> in step with the page. */
+
+/* Native feel: no selection handles, callouts, tap flash or zoom. */
+html, body {
+  -webkit-touch-callout: none !important;
+  -webkit-user-select: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+input, textarea, [contenteditable=""], [contenteditable="true"] {
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+a, button, [role="button"] { touch-action: manipulation; }
+
+/* Reels tab, wherever it appears. */
+a[href="/reels/"], a[href^="/reels/?"], [aria-label="Reels"] { display: none !important; }
+
+/* Marked by the scripts. */
+[data-inr-hidden], [data-inr-nav] { display: none !important; }
+
+/* Search: accounts only. The suggestion grid and tag/place/audio rows never paint. */
+html[data-inr-route="search"] a[href^="/p/"],
+html[data-inr-route="search"] a[href^="/reel/"],
+html[data-inr-route="search"] a[href^="/reels/"],
+html[data-inr-route="search"] a[href^="/explore/tags/"],
+html[data-inr-route="search"] a[href^="/explore/locations/"] { display: none !important; }
+
+/* Home: Instagram's own header is replaced by the one in home.js. */
+html[data-inr-role="home"][data-inr-route="home"][data-inr-chrome] header:not(article header, [role="dialog"] header) { display: none !important; }
+#inr-chrome { display: none; }
+html[data-inr-role="home"][data-inr-route="home"] #inr-chrome { display: block; }
+
+/* Story player page: only ever show the story, never the feed behind it. */
+html[data-inr-role="story"], html[data-inr-role="story"] body { background: #000 !important; }
+html[data-inr-role="story"]:not([data-inr-route="stories"]) body { visibility: hidden !important; }
+html[data-inr-role="story"]:not([data-inr-route="stories"]) { overflow: hidden !important; }
+
+/* ---- Home header + story row ---- */
+#inr-chrome {
+  --bg: #fff; --fg: #000; --dim: #737373; --line: #dbdbdb; --seen: #dbdbdb; --chip: #efefef;
+  background: var(--bg); color: var(--fg);
+  font-family: -apple-system, system-ui, sans-serif;
+}
+#inr-chrome.dark { --bg: #000; --fg: #f5f5f5; --dim: #a8a8a8; --line: #262626; --seen: #363636; --chip: #262626; }
+:where(#inr-chrome) button { all: unset; cursor: pointer; }
+#inr-chrome button:active { opacity: .5; }
+#inr-bar { display: flex; align-items: center; height: 48px; padding: 0 16px; gap: 14px; }
+#inr-title { display: flex !important; align-items: center; gap: 6px; }
+#inr-title .word { font: 400 27px/1 "Snell Roundhand", "Savoye LET", cursive; font-weight: 700; padding-top: 4px; }
+#inr-title svg.mark { height: 28px; width: auto; display: block; }
+#inr-bar .gap { flex: 1; }
+#inr-pill {
+  display: flex !important; gap: 5px; align-items: center; height: 26px; padding: 0 10px !important; border-radius: 13px;
+  background: var(--chip); color: var(--dim); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#inr-pill.over { background: #ed4956; color: #fff; }
+#inr-heart { height: 26px; }
+#inr-tray { display: flex; gap: 14px; overflow-x: auto; padding: 6px 14px 10px; scrollbar-width: none; min-height: 104px; }
+#inr-tray::-webkit-scrollbar { display: none; }
+#inr-tray .item { flex: 0 0 auto; width: 78px; text-align: center; }
+#inr-tray .ring { position: relative; width: 78px; height: 78px; box-sizing: border-box; padding: 2.5px; border-radius: 50%; background: var(--seen); }
+#inr-tray .ring.new { background: linear-gradient(45deg, #feda75, #fa7e1e 25%, #d62976 60%, #962fbf 85%, #4f5bd5); }
+#inr-tray .ring.friends { background: #1cd14f; }
+#inr-tray .ring.none { background: transparent; }
+#inr-tray .ring img, #inr-tray .ring i {
+  display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 50%;
+  border: 3px solid var(--bg); object-fit: cover; background: var(--chip);
+}
+#inr-tray .item.opening .ring { animation: inr-pulse .7s ease-in-out infinite alternate; }
+@keyframes inr-pulse { to { opacity: .45; } }
+#inr-tray .plus {
+  position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%;
+  border: 2.5px solid var(--bg); background: #0095f6; color: #fff; font: 600 18px/18px -apple-system, system-ui;
+}
+#inr-tray .name { margin-top: 5px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#inr-tray .seen .name { color: var(--dim); }
+.inr-note { padding: 44px 32px 60px; text-align: center; color: #8e8e8e; font: 14px/1.45 -apple-system, system-ui; }
+.inr-note b { display: block; margin-bottom: 4px; font-size: 18px; font-weight: 600; color: #737373; }
+
+.inr-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2147483001; max-width: 86%;
+  padding: 11px 16px; border-radius: 12px; background: rgba(38,38,38,.96); color: #fff;
+  font: 14px/1.35 -apple-system, system-ui; text-align: center; pointer-events: none; animation: inr-in .18s ease-out;
+}
+@keyframes inr-in { from { opacity: 0; transform: translate(-50%, 8px); } }
