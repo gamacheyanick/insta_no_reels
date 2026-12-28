@@ -322,6 +322,7 @@ extension Page: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         errorView.isHidden = true
+        if !hasAppeared { DebugLog.add(String(format: "[%@] shown after %.1fs", role.script, Date().timeIntervalSince(loadedAt))) }
         hasAppeared = true
         // WebKit turns this back on with every page.
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false

@@ -15,6 +15,8 @@ final class Browser: NSObject, PageDelegate {
     private var savedPaths: [Tab: String] = [:]
     private var current: Tab = .home
     private var detail: Page?
+    /// Blank, but already running: starting WebKit is the slow part of opening a post.
+    private var spare: Page?
     private let detailShade = UIView()
     private lazy var stories = StoryPlayer(browser: self)
     private var usage = ("", false)
@@ -46,6 +48,7 @@ final class Browser: NSObject, PageDelegate {
         stories.close()
         detail?.close()
         detail = nil
+        dropSpare()
         pages.values.forEach { $0.close() }
         pages = [:]
     }
@@ -151,7 +154,8 @@ final class Browser: NSObject, PageDelegate {
 
     private func push(_ path: String) {
         guard detail == nil, current == .home else { return }
-        let page = makePage(.detail)
+        let page = spare ?? makePage(.detail)
+        spare = nil
         detail = page
         page.load(path)
         detailShade.alpha = 0
@@ -173,6 +177,22 @@ final class Browser: NSObject, PageDelegate {
         }
     }
 
+    private func prepareSpare(after delay: TimeInterval) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !isClosed, wasLoggedIn, spare == nil, detail == nil else { return }
+            let page = makePage(.detail)
+            page.show(in: nil)
+            page.run("0") // starts its process
+            spare = page
+        }
+    }
+
+    private func dropSpare() {
+        spare?.close()
+        spare = nil
+    }
+
     /// 0: the feed is fully visible. 1: the opened page is.
     private func slide(to progress: CGFloat) {
         let width = content.bounds.width
@@ -187,6 +207,7 @@ final class Browser: NSObject, PageDelegate {
             self.pages[.home]?.view.transform = .identity
             self.detailShade.removeFromSuperview()
             page.close()
+            self.prepareSpare(after: 0.5)
         }
         guard animated else {
             detail = nil
@@ -251,8 +272,12 @@ final class Browser: NSObject, PageDelegate {
             guard page.role == .home else { return }
             host?.hideSplash()
             pushUsage()
-            if page.loggedIn { stories.preload(after: 2) }
+            if page.loggedIn {
+                stories.preload(after: 2)
+                prepareSpare(after: 4)
+            }
         case "terminated":
+            if page === spare { dropSpare() }
             updateBar()
         case "overlay":
             updateBar()
@@ -357,6 +382,7 @@ final class Browser: NSObject, PageDelegate {
             page.close()
         }
         stories.trim()
+        dropSpare()
     }
 
     func setStatusBar(light: Bool) { host?.setStatusBar(light: light) }
