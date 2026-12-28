@@ -167,7 +167,7 @@ final class Browser: NSObject, PageDelegate {
 
         // Not UIScreenEdgePanGestureRecognizer: it misses swipes that start
         // slightly inside the edge, which is where thumbs start.
-        let swipe = UIPanGestureRecognizer(target: self, action: #selector(swipedBack))
+        let swipe = Swipe(target: self, action: #selector(swipedBack))
         swipe.maximumNumberOfTouches = 1
         swipe.delegate = self
         page.view.addGestureRecognizer(swipe)
@@ -233,7 +233,7 @@ final class Browser: NSObject, PageDelegate {
         }
     }
 
-    @objc private func swipedBack(_ gesture: UIPanGestureRecognizer) {
+    @objc private func swipedBack(_ gesture: Swipe) {
         let width = max(content.bounds.width, 1)
         let moved = max(0, gesture.translation(in: content).x) / width
         switch gesture.state {
@@ -245,8 +245,9 @@ final class Browser: NSObject, PageDelegate {
         case .changed:
             slide(to: 1 - moved)
         case .ended, .cancelled, .failed:
-            DebugLog.add("swipe back ended \(gesture.state.rawValue) at \(moved)")
-            if gesture.state == .ended, moved > 0.4 || gesture.velocity(in: content).x > 600 {
+            let travelled = gesture.travelled.x / width
+            DebugLog.add("swipe back ended \(gesture.state.rawValue) at \(moved), finger at \(travelled)")
+            if gesture.state == .ended, travelled > 0.4 || gesture.velocity(in: content).x > 600 {
                 closeDetail(animated: true)
             } else {
                 UIView.animate(withDuration: 0.25) { self.slide(to: 1) }
