@@ -7,6 +7,10 @@ final class UITests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // Now and then on iOS 18, XCTest stops hearing that animations ended
+        // and waits 60 s at each step, though the app is idle and answers.
+        // Everything is still checked; the workflow warns when it happens.
+        executionTimeAllowance = 25 * 60
         app.launchEnvironment["INR_BASE_URL"] = "http://localhost:8787"
         addUIInterruptionMonitor(withDescription: "permissions") { alert in
             guard alert.buttons["Allow"].exists else { return false }
@@ -218,5 +222,30 @@ final class UITests: XCTestCase {
         expect(app.buttons["retry"], "no connection screen", 20)
         sleep(1)
         shot("21-offline")
+    }
+
+    /// The app stops for 1.2 s in the middle of every swipe.
+    func test6SwipesWhileBusy() {
+        app.terminate()
+        app.launchEnvironment["INR_BUSY_SWIPES"] = "1"
+        app.launch()
+        let comments = app.webViews.links["View all 12 comments"].firstMatch
+        expect(comments, "a post's comments")
+        for _ in 0..<5 where !comments.isHittable { web.swipeUp(velocity: .slow) }
+        comments.tap()
+        expect(text("Comments"), "comments page")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        expectGone(text("Comments"), "comments page after swiping back")
+
+        tab("home").tap() // to the top
+        settle(app.webViews.buttons["maya.films"].firstMatch)
+        app.webViews.buttons["maya.films"].firstMatch.tap()
+        expect(app.webViews.buttons["Next"].firstMatch, "story player")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)))
+        expect(app.webViews.buttons["Your story"].firstMatch, "feed after closing")
     }
 }

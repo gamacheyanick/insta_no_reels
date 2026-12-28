@@ -35,7 +35,7 @@ final class StoryPlayer: NSObject {
             stage.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             bottom,
         ])
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned))
+        let pan = Swipe(target: self, action: #selector(panned))
         pan.delegate = self
         container.addGestureRecognizer(pan)
     }
@@ -239,8 +239,8 @@ final class StoryPlayer: NSObject {
 
     // MARK: - Swipes
 
-    @objc private func panned(_ gesture: UIPanGestureRecognizer) {
-        let moved = gesture.translation(in: container.superview)
+    @objc private func panned(_ gesture: Swipe) {
+        let moved = gesture.state == .ended ? gesture.travelled : gesture.translation(in: container.superview)
         let speed = gesture.velocity(in: container.superview)
         let vertical = abs(moved.y) >= abs(moved.x)
         switch gesture.state {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       repeat:
-        description: "One app test to run 8 times, such as test3Messages (for freezes that come and go)"
+        description: "App tests to run 16 times, such as test3Messages test6SwipesWhileBusy (for freezes that come and go)"
         default: ""
   push:
     branches: [main, "claude/**"]
@@ -84,9 +84,12 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build -parallel-testing-enabled NO \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
-            ${REPEAT:+"-only-testing:UITests/UITests/$REPEAT" -test-iterations 16} \
-            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed|^ +t = "
-          exit ${PIPESTATUS[0]}
+            $(for name in $REPEAT; do echo "-only-testing:UITests/UITests/$name"; done) ${REPEAT:+-test-iterations 16} \
+            -collect-test-diagnostics never 2>&1 | grep --line-buffered -E "Test Case|error:|INR |failed|passed|^ +t = " | tee /tmp/tests.txt
+          result=${PIPESTATUS[0]}
+          waits=$(grep -c "animations complete notification not received" /tmp/tests.txt || true)
+          [ "$waits" = 0 ] || echo "::warning::XCTest waited 60 s for animations $waits times"
+          exit $result
       - name: Crash reports
         if: failure()
         run: |
@@ -107,7 +110,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: |
-          xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'process == "InstaNoReels" AND eventMessage BEGINSWITH "INR"' | cut -c1-240 | tail -1500 | sed 's/^/APP /'
+          xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'process == "InstaNoReels" AND eventMessage BEGINSWITH "INR"' | cut -c1-240 | tail -3000 | sed 's/^/APP /'
       - name: Screenshots
         if: always()
         run: |

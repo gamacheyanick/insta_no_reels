@@ -15,6 +15,8 @@ final class Browser: NSObject, PageDelegate {
     private var savedPaths: [Tab: String] = [:]
     private var current: Tab = .home
     private var detail: Page?
+    /// Blank, but already running: starting WebKit is the slow part of opening a post.
+    private var spare: Page?
     private let detailShade = UIView()
     private lazy var stories = StoryPlayer(browser: self)
     private var usage = ("", false)
@@ -46,6 +48,7 @@ final class Browser: NSObject, PageDelegate {
         stories.close()
         detail?.close()
         detail = nil
+        dropSpare()
         pages.values.forEach { $0.close() }
         pages = [:]
     }
@@ -151,7 +154,8 @@ final class Browser: NSObject, PageDelegate {
 
     private func push(_ path: String) {
         guard detail == nil, current == .home else { return }
-        let page = makePage(.detail)
+        let page = spare ?? makePage(.detail)
+        spare = nil
         detail = page
         page.load(path)
         detailShade.alpha = 0
@@ -163,7 +167,7 @@ final class Browser: NSObject, PageDelegate {
 
         // Not UIScreenEdgePanGestureRecognizer: it misses swipes that start
         // slightly inside the edge, which is where thumbs start.
-        let swipe = UIPanGestureRecognizer(target: self, action: #selector(swipedBack))
+        let swipe = Swipe(target: self, action: #selector(swipedBack))
         swipe.maximumNumberOfTouches = 1
         swipe.delegate = self
         page.view.addGestureRecognizer(swipe)
@@ -171,6 +175,22 @@ final class Browser: NSObject, PageDelegate {
         UIView.animate(withDuration: 0.42, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0, options: .allowUserInteraction) {
             self.slide(to: 1)
         }
+    }
+
+    private func prepareSpare(after delay: TimeInterval) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !isClosed, wasLoggedIn, spare == nil, detail == nil else { return }
+            let page = makePage(.detail)
+            page.show(in: nil)
+            page.run("0") // starts its process
+            spare = page
+        }
+    }
+
+    private func dropSpare() {
+        spare?.close()
+        spare = nil
     }
 
     /// 0: the feed is fully visible. 1: the opened page is.
@@ -187,6 +207,7 @@ final class Browser: NSObject, PageDelegate {
             self.pages[.home]?.view.transform = .identity
             self.detailShade.removeFromSuperview()
             page.close()
+            self.prepareSpare(after: 0.5)
         }
         guard animated else {
             detail = nil
@@ -212,7 +233,7 @@ final class Browser: NSObject, PageDelegate {
         }
     }
 
-    @objc private func swipedBack(_ gesture: UIPanGestureRecognizer) {
+    @objc private func swipedBack(_ gesture: Swipe) {
         let width = max(content.bounds.width, 1)
         let moved = max(0, gesture.translation(in: content).x) / width
         switch gesture.state {
@@ -224,8 +245,9 @@ final class Browser: NSObject, PageDelegate {
         case .changed:
             slide(to: 1 - moved)
         case .ended, .cancelled, .failed:
-            DebugLog.add("swipe back ended \(gesture.state.rawValue) at \(moved)")
-            if gesture.state == .ended, moved > 0.4 || gesture.velocity(in: content).x > 600 {
+            let travelled = gesture.travelled.x / width
+            DebugLog.add("swipe back ended \(gesture.state.rawValue) at \(moved), finger at \(travelled)")
+            if gesture.state == .ended, travelled > 0.4 || gesture.velocity(in: content).x > 600 {
                 closeDetail(animated: true)
             } else {
                 UIView.animate(withDuration: 0.25) { self.slide(to: 1) }
@@ -251,8 +273,12 @@ final class Browser: NSObject, PageDelegate {
             guard page.role == .home else { return }
             host?.hideSplash()
             pushUsage()
-            if page.loggedIn { stories.preload(after: 2) }
+            if page.loggedIn {
+                stories.preload(after: 2)
+                prepareSpare(after: 4)
+            }
         case "terminated":
+            if page === spare { dropSpare() }
             updateBar()
         case "overlay":
             updateBar()
@@ -357,6 +383,7 @@ final class Browser: NSObject, PageDelegate {
             page.close()
         }
         stories.trim()
+        dropSpare()
     }
 
     func setStatusBar(light: Bool) { host?.setStatusBar(light: light) }
