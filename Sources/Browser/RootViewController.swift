@@ -276,7 +276,7 @@ enum RefreshReminder {
             guard !pending.contains(where: { $0.identifier == "refresh" }) else { return }
             let content = UNMutableNotificationContent()
             content.title = "Keep InstaNoReels working"
-            content.body = "Turn on LocalDevVPN, then tap Refresh All in SideStore. Tap here to open it."
+            content.body = "Turn on the SideStore VPN, close SideStore fully, reopen it and tap Refresh All. Tap here to open it."
             content.sound = .default
             content.userInfo = ["sideStore": true]
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5 * 24 * 3600, repeats: true)

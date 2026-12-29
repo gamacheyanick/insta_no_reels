@@ -37,11 +37,17 @@ a screen looks different from this.
 
 **2. On the iPhone**
 
-1. Install **LocalDevVPN** from the App Store, open it and connect. It only talks
-   to your own phone.
+1. Install [WireGuard](https://apps.apple.com/app/wireguard/id1441195209) and
+   download [SideStore.conf](https://github.com/SideStore/SideStore/releases/download/0.3.1/SideStore.conf).
+   In WireGuard: **+** → **Create from file or archive** → SideStore.conf →
+   **Allow**, then turn it on. It only talks to your own phone. (It replaces
+   LocalDevVPN, which left the App Store in December 2026. If you still have
+   that, use it and skip the EMProxy step.)
 2. Settings → General → VPN & Device Management → your Apple ID → Trust.
 3. Settings → Privacy & Security → Developer Mode → on. The phone restarts.
-4. Open SideStore, sign in with the same Apple ID, go to **My Apps** and tap
+4. Open SideStore and allow local network access. Settings → User Customizations
+   → **EMProxy (WireGuard) Server** on → **Restart Now**.
+5. Reopen SideStore, sign in with the same Apple ID, go to **My Apps** and tap
    **7 DAYS** next to SideStore. Do this before installing anything else.
 
 **3. Add this app**
@@ -58,10 +64,14 @@ Then install InstaNoReels from it. New versions appear in SideStore as an
 ## Stop it expiring after 7 days
 
 Apple makes every app installed with a free Apple ID stop opening after 7 days.
-SideStore resets that clock, but only when Wi-Fi **and** LocalDevVPN are on. If
+SideStore resets that clock, but only when Wi-Fi **and** the VPN are on. If
 the VPN was off all week, nothing refreshed, and the app died.
 
-Let the phone do it every day:
+**With WireGuard**, do it by hand at least every 5 days: turn the VPN on, close
+SideStore fully, reopen it, **My Apps** → **Refresh All**. Closing it first
+matters: refreshing can [fail until you do](https://github.com/SideStore/SideStore/issues/1839).
+
+**With LocalDevVPN**, the phone can do it every day:
 
 1. Open **Shortcuts** → **+**, and add these actions in order: LocalDevVPN's
    **Start**, then SideStore's **Refresh All Apps**.
@@ -69,11 +79,11 @@ Let the phone do it every day:
 3. **Automation** tab → **+** → Time of Day → a time you're home on Wi-Fi → Daily
    → **Run Immediately** → pick that shortcut.
 
-As a backup the app reminds you every 5 days (you can turn that off in its menu).
+The app also reminds you every 5 days (you can turn that off in its menu).
 
 | If | Then |
 |---|---|
-| "No Wi-Fi or VPN" when refreshing | Turn on Wi-Fi and LocalDevVPN, turn off any ad-blocking DNS, restart SideStore |
+| "No Wi-Fi or VPN" when refreshing | Turn on Wi-Fi and the VPN, turn off any ad-blocking DNS, close SideStore fully and reopen it |
 | Still failing, often after an iOS update | The pairing file expired: plug into the computer, iloader → **Manage Pairing File** → **Place** next to SideStore ([guide](https://docs.sidestore.io/docs/advanced/pairing-file)) |
 | The app no longer opens | Don't delete it. Refresh it in SideStore and your logins are still there |
 | "Maximum apps" | A free Apple ID allows 3 at a time, counting SideStore |
